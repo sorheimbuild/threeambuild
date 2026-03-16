@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="Gemini" />
+  <title>Gemini Chat</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Courier+Prime:wght@400;700&display=swap');
+
+    :root {
+      --bg: #0a0a0a;
+      --surface: #111;
+      --border: #2a2a2a;
+      --accent: #00ff9d;
+      --accent-dim: #00cc7a;
+      --user-bg: #1a1a1a;
+      --ai-bg: #0f1f18;
+      --text: #e8e8e8;
+      --muted: #666;
+      --danger: #ff4444;
+      --glow: 0 0 8px rgba(0,255,157,0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      font-family: 'Courier Prime', 'Courier New', monospace;
+      color: var(--text);
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    #header {
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    #header-title {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 18px;
+      color: var(--accent);
+      text-shadow: var(--glow);
+      letter-spacing: 2px;
+    }
+
+    #header-title span {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 1px;
+    }
+
+    #status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: var(--glow);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    #api-banner {
+      background: #0a0f1a;
+      border-bottom: 1px solid #1a2a3a;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    #api-banner input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      color: #4da6ff;
+    }
+
+    #api-banner input::placeholder {
+      color: #1a3a5a;
+    }
+
+    #api-banner label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px;
+      color: #4da6ff;
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+
+    #save-key-btn {
+      background: #0f2040;
+      border: 1px solid #4da6ff;
+      color: #4da6ff;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px;
+      padding: 4px 8px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      border-radius: 2px;
+    }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: var(--muted);
+      text-align: center;
+      padding: 32px;
+    }
+
+    #empty-state .logo {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 36px;
+      color: var(--accent);
+      text-shadow: var(--glow);
+      line-height: 1;
+    }
+
+    #empty-state p {
+      font-size: 12px;
+      line-height: 1.6;
+      letter-spacing: 0.5px;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      animation: fadeUp 0.25s ease forwards;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      padding: 0 4px;
+    }
+
+    .msg.user .msg-label { color: var(--muted); text-align: right; }
+    .msg.ai .msg-label { color: var(--accent); }
+
+    .msg-bubble {
+      padding: 10px 13px;
+      border-radius: 2px;
+      font-size: 14px;
+      line-height: 1.6;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .msg.user .msg-bubble {
+      background: var(--user-bg);
+      border: 1px solid var(--border);
+      border-right: 2px solid var(--muted);
+      align-self: flex-end;
+      max-width: 88%;
+    }
+
+    .msg.ai .msg-bubble {
+      background: var(--ai-bg);
+      border: 1px solid #1a3328;
+      border-left: 2px solid var(--accent);
+      align-self: flex-start;
+      max-width: 92%;
+    }
+
+    .typing-bubble {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      padding: 12px 16px;
+    }
+
+    .typing-bubble span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: blink 1.2s infinite;
+    }
+
+    .typing-bubble span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-bubble span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes blink {
+      0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+      40% { opacity: 1; transform: scale(1); }
+    }
+
+    .msg-error {
+      font-size: 12px;
+      color: var(--danger);
+      font-family: 'Share Tech Mono', monospace;
+      border: 1px solid #330000;
+      background: #1a0000;
+      padding: 8px 12px;
+      border-radius: 2px;
+      border-left: 2px solid var(--danger);
+    }
+
+    #input-area {
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+
+    #user-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-family: 'Courier Prime', monospace;
+      font-size: 14px;
+      resize: none;
+      outline: none;
+      min-height: 42px;
+      max-height: 120px;
+      line-height: 1.5;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      transition: border-color 0.2s;
+    }
+
+    #user-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(0,255,157,0.15);
+    }
+
+    #user-input::placeholder { color: var(--muted); }
+
+    #send-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: 2px;
+      width: 42px;
+      height: 42px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    #send-btn:active {
+      background: var(--accent-dim);
+      transform: scale(0.95);
+    }
+
+    #send-btn:disabled {
+      background: var(--border);
+      cursor: not-allowed;
+    }
+
+    #send-btn svg {
+      width: 18px;
+      height: 18px;
+      fill: #000;
+    }
+
+    #messages::-webkit-scrollbar { width: 3px; }
+    #messages::-webkit-scrollbar-track { background: transparent; }
+    #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="header">
+      <div>
+        <div id="header-title">GEMINI<br><span>// AI TERMINAL</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button onclick="clearChat()" style="background:transparent;border:1px solid #2a2a2a;color:#666;font-family:'Share Tech Mono',monospace;font-size:10px;padding:3px 7px;cursor:pointer;letter-spacing:1px;border-radius:2px;">CLR</button>
+        <div id="status-dot"></div>
+      </div>
+    </div>
+
+    <div id="api-banner">
+      <label>API_KEY&nbsp;</label>
+      <input type="password" id="api-key-input" placeholder="AIza..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+      <button id="save-key-btn" onclick="saveKey()">SET</button>
+    </div>
+
+    <div id="messages">
+      <div id="empty-state">
+        <div class="logo">&#x25C6;</div>
+        <p>GEMINI CHAT<br>optimized for small screens<br><br>get a free key at<br>aistudio.google.com<br>then set it above</p>
+      </div>
+    </div>
+
+    <div id="input-area">
+      <textarea id="user-input" placeholder="type a message..." rows="1"></textarea>
+      <button id="send-btn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 21L23 12 2 3v7l15 2-15 2z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    var conversationHistory = [];
+    var isLoading = false;
+
+    var savedKey = '';
+    try { savedKey = localStorage.getItem('gemini_api_key') || ''; } catch(e) {}
+    if (savedKey) {
+      document.getElementById('api-key-input').value = savedKey;
+    }
+
+    function saveKey() {
+      var key = document.getElementById('api-key-input').value.trim();
+      if (!key) return;
+      try { localStorage.setItem('gemini_api_key', key); } catch(e) {}
+      var banner = document.getElementById('api-banner');
+      banner.style.borderBottomColor = '#00ff9d';
+      setTimeout(function() { banner.style.borderBottomColor = ''; }, 800);
+    }
+
+    function getKey() {
+      return document.getElementById('api-key-input').value.trim();
+    }
+
+    var textarea = document.getElementById('user-input');
+    textarea.addEventListener('input', function() {
+      this.style.height = 'auto';
+      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
+
+    textarea.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    function clearChat() {
+      conversationHistory = [];
+      var msgs = document.getElementById('messages');
+      msgs.innerHTML = '<div id="empty-state"><div class="logo">&#x25C6;</div><p>GEMINI CHAT<br>optimized for small screens<br><br>get a free key at<br>aistudio.google.com<br>then set it above</p></div>';
+    }
+
+    function scrollToBottom() {
+      var msgs = document.getElementById('messages');
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+
+    function removeEmptyState() {
+      var es = document.getElementById('empty-state');
+      if (es) es.parentNode.removeChild(es);
+    }
+
+    function appendMessage(role, text) {
+      removeEmptyState();
+      var msgs = document.getElementById('messages');
+      var div = document.createElement('div');
+      div.className = 'msg ' + role;
+      div.innerHTML =
+        '<div class="msg-label">' + (role === 'user' ? 'YOU' : 'GEMINI') + '</div>' +
+        '<div class="msg-bubble">' + escapeHtml(text) + '</div>';
+      msgs.appendChild(div);
+      scrollToBottom();
+    }
+
+    function appendError(text) {
+      removeEmptyState();
+      var msgs = document.getElementById('messages');
+      var div = document.createElement('div');
+      div.className = 'msg-error';
+      div.textContent = '! ' + text;
+      msgs.appendChild(div);
+      scrollToBottom();
+    }
+
+    function showTyping() {
+      removeEmptyState();
+      var msgs = document.getElementById('messages');
+      var div = document.createElement('div');
+      div.id = 'typing-indicator';
+      div.className = 'msg ai';
+      div.innerHTML =
+        '<div class="msg-label">GEMINI</div>' +
+        '<div class="msg-bubble typing-bubble"><span></span><span></span><span></span></div>';
+      msgs.appendChild(div);
+      scrollToBottom();
+    }
+
+    function hideTyping() {
+      var t = document.getElementById('typing-indicator');
+      if (t) t.parentNode.removeChild(t);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function setLoading(val) {
+      isLoading = val;
+      document.getElementById('send-btn').disabled = val;
+      document.getElementById('user-input').disabled = val;
+    }
+
+    function sendMessage() {
+      if (isLoading) return;
+      var key = getKey();
+      if (!key) {
+        appendError('Set your API key first.');
+        return;
+      }
+
+      var input = document.getElementById('user-input');
+      var text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      input.style.height = 'auto';
+
+      appendMessage('user', text);
+      conversationHistory.push({ role: 'user', parts: [{ text: text }] });
+
+      setLoading(true);
+      showTyping();
+
+      var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + key;
+
+      var payload = {
+        system_instruction: {
+          parts: [{ text: 'You are a helpful AI assistant. Keep responses concise and clear, as they are being read on a small mobile screen.' }]
+        },
+        contents: conversationHistory
+      };
+
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState !== 4) return;
+        hideTyping();
+        setLoading(false);
+
+        if (xhr.status === 200) {
+          try {
+            var data = JSON.parse(xhr.responseText);
+            var reply = data.candidates &&
+                        data.candidates[0] &&
+                        data.candidates[0].content &&
+                        data.candidates[0].content.parts &&
+                        data.candidates[0].content.parts[0].text
+                        ? data.candidates[0].content.parts[0].text
+                        : '[empty response]';
+
+            conversationHistory.push({ role: 'model', parts: [{ text: reply }] });
+            appendMessage('ai', reply);
+          } catch(e) {
+            appendError('Failed to parse response.');
+          }
+        } else {
+          var errMsg = 'API error ' + xhr.status;
+          try {
+            var errData = JSON.parse(xhr.responseText);
+            if (errData.error && errData.error.message) {
+              errMsg = errData.error.message;
+            }
+          } catch(e) {}
+          appendError(errMsg);
+          conversationHistory.pop();
+        }
+      };
+
+      xhr.onerror = function() {
+        hideTyping();
+        setLoading(false);
+        appendError('Network error. Check your connection.');
+        conversationHistory.pop();
+      };
+
+      xhr.send(JSON.stringify(payload));
+    }
+  </script>
+</body>
+</html>
